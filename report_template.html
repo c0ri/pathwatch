@@ -5,7 +5,12 @@
 @page{size:A4 landscape;margin:12mm}
 html,body{background:#fff}
 body{font:14px/1.45 -apple-system,system-ui,sans-serif;margin:24px;color:#111}
-h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:26px 0 6px}
+h1{font-size:20px;margin:0 0 4px}
+.brand{display:flex;align-items:center;gap:12px;margin:0 0 2px}
+.brand svg{flex:none}
+.wm{font-family:'Apple Chancery','Segoe Script','URW Chancery L','Z003','Lucida Handwriting',cursive;font-size:46px;line-height:1.15;font-weight:700;letter-spacing:.5px;
+  background:linear-gradient(100deg,#2563eb 0%,#7c3aed 48%,#db2777 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;padding:0 6px 4px 0}
+.tag{font-size:11px;letter-spacing:2.2px;text-transform:uppercase;color:#6b7280;margin:-2px 0 8px 58px}h2{font-size:15px;margin:26px 0 6px}
 .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .tools{display:flex;gap:8px;flex-wrap:wrap}
 .tbtn{font:inherit;font-size:13px;padding:5px 11px;border:1px solid #d1d5db;border-radius:8px;background:#fff;cursor:pointer;color:#111}
@@ -57,7 +62,10 @@ body.print .tools,body.print dialog{display:none!important}body.print .path{brea
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}canvas{max-width:100%;height:auto!important}
 }
 </style></head><body>
-<div class="top"><div><h1>pathwatch</h1><div class="sub" id="sub"></div></div>
+<div class="top"><div><h1 class="brand"><svg width="46" height="46" viewBox="0 0 46 46" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2563eb"/><stop offset=".55" stop-color="#7c3aed"/><stop offset="1" stop-color="#db2777"/></linearGradient></defs>
+<rect width="46" height="46" rx="11" fill="url(#lg)"/><path d="M8 30 L17 17 L26 27 L38 13" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/>
+<circle cx="8" cy="30" r="3.4" fill="#fff"/><circle cx="17" cy="17" r="3.4" fill="#fff"/><circle cx="26" cy="27" r="3.4" fill="#fff"/><circle cx="38" cy="13" r="3.9" fill="#fff"/></svg><span class="wm">pathwatch</span></h1>
+<div class="tag">hop-by-hop path monitor</div><div class="sub" id="sub"></div></div>
 <div class="tools" id="tools">
   <button class="tbtn blue" id="bAi" title="Send a summary of these measurements to your AI provider for troubleshooting advice">Run AI Troubleshooting / Evaluation</button>
   <button class="tbtn" id="bMask" title="Hide IP addresses on screen (handy for screenshots)">Mask IPs</button>
