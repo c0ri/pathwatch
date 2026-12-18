@@ -5,6 +5,25 @@ A tiny hop-by-hop network path monitor with a self-refreshing visual report. It 
 with no dependencies beyond Python 3 and the system `traceroute`. (Only the optional Claude AI evaluation needs one
 extra package; see Setup.)
 
+## Screenshots
+
+Taken from a real run with **Mask IPs** and **Hide owners** on (addresses show as `LAN-1`, `PUB-2`, `TARGET`; owners as
+"network (hidden)").
+
+![Live path and stats](docs/overview.png)
+
+The live path shows every router seen at each hop. Green is answering now, red is an alternate router (here, the ISP
+load-balancing at hops 6-9, which is why they flap), and a flap counter shows when each hop last changed.
+
+![Path timeline and SSH connect time](docs/timeline.png)
+
+One column per traceroute and one row per hop, with SSH-port connect time below. The red rows at the bottom are hops that
+ignore traceroute, which is normal; the SSH connect line shows the connection itself is healthy.
+
+![AI evaluation](docs/ai-evaluation.png)
+
+The optional AI evaluation reads a summary of the same data and gives a verdict, likely causes and suggested fixes.
+
 ## What it does
 
 - Every 30 s runs `traceroute` to the target (per-hop router IPs, loss, RTT).
