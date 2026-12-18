@@ -221,3 +221,13 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Collected data: contains IPs of your network, ISP routers and target host
+pathwatch.jsonl
+pathwatch.meta.json
+report.html
+
+# Python / macOS
+__pycache__/
+*.pyc
+.DS_Store
