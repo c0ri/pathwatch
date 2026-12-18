@@ -150,7 +150,9 @@ Object.values(LABELS).forEach(l=>{const m=/^([A-Z]+)-(\d+)$/.exec(l);if(m)CNT[m[
 function addLabel(ip){if(!ip||LABELS[ip])return;if(ip===D.hostip){LABELS[ip]='TARGET';return}
   const pre={private:'LAN',cgnat:'CGNAT',public:'PUB'}[(IP[ip]||{}).cls]||'OTHER';CNT[pre]=(CNT[pre]||0)+1;LABELS[ip]=pre+'-'+CNT[pre]}
 for(let n=1;n<=maxHop;n++)T.forEach(t=>{const h=t.hops[n-1];h&&h.ips.forEach(addLabel)});addLabel(D.hostip);
-const disp=ip=>!ip?'*':(MASK.ip?(LABELS[ip]||'IP-?'):ip);
+// With owners hidden, nothing may reveal that the ISP uses carrier-grade NAT either (labels, ranges, the phrase itself).
+const noCg=t=>t.replace(/CGNAT-(\d+)/g,'NET-$1').replace(/carrier[- ]grade NAT|CG-?NAT|100\.64\.0\.0\/10|100\.64\/10|RFC ?6598|shared address space/gi,'internal network').replace(/(internal network)(?:\s*\(?\s*internal network\)?)+/gi,'$1');
+const disp=ip=>{if(!ip)return'*';if(!MASK.ip)return ip;const l=LABELS[ip]||'IP-?';return MASK.owner?noCg(l):l};
 const hostName=()=>MASK.ip?'TARGET':D.host;
 const ipRe=/\b(?:\d{1,3}\.){3}\d{1,3}\b/g;
 // Owner words to scrub from free text when owners are hidden: AS numbers, full names, and each name's brand word.
@@ -163,15 +165,16 @@ function ownerRegex(){if(OWNER_RE)return OWNER_RE;const w=new Set();
   const parts=[...w].sort((a,b)=>b.length-a.length).map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));
   return OWNER_RE=parts.length?new RegExp('\\b(?:'+parts.join('|')+')(?![A-Za-z0-9])','gi'):/$^/}
 function maskText(s){
-  if(MASK.owner)s=s.replace(ownerRegex(),'[owner hidden]');
-  if(!MASK.ip)return s;
-  Object.keys(LABELS).sort((a,b)=>b.length-a.length).forEach(ip=>{s=s.split(ip).join(LABELS[ip])});
-  if(D.host&&!/^[\d.]+$/.test(D.host))s=s.split(D.host).join('TARGET');
-  return s.replace(ipRe,'IP-x')}
+  if(MASK.owner)s=noCg(s.replace(ownerRegex(),'[owner hidden]'));
+  if(MASK.ip){
+    Object.keys(LABELS).sort((a,b)=>b.length-a.length).forEach(ip=>{s=s.split(ip).join(LABELS[ip])});
+    if(D.host&&!/^[\d.]+$/.test(D.host))s=s.split(D.host).join('TARGET');
+    s=s.replace(ipRe,'IP-x')}
+  return MASK.owner?noCg(s):s}
 
 // Owner/ASN label for a hop IP: public IPs show "AS<n> <name>"; ISP-internal CGNAT is labelled; private IPs get nothing.
 function owner(ip){const i=IP[ip];if(!i)return null;
-  if(i.cls==='cgnat')return{t:'ISP-internal (CGNAT)',full:'100.64.0.0/10 shared address space (RFC 6598)'};
+  if(i.cls==='cgnat')return MASK.owner?{t:'network (hidden)',full:'owner hidden'}:{t:'ISP-internal (CGNAT)',full:'100.64.0.0/10 shared address space (RFC 6598)'};
   if(i.cls!=='public')return null;
   if(MASK.owner)return{t:'network (hidden)',full:'owner hidden'};
   if(!i.asn)return{t:'owner lookup pending',full:'run with ASN lookups enabled'};
