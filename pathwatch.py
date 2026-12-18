@@ -113,15 +113,20 @@ HTML = r"""<!DOCTYPE html>
 <html><head><meta charset="utf-8"><meta http-equiv="refresh" content="30">
 <title>pathwatch</title>
 <style>
-body{font:14px/1.45 -apple-system,system-ui,sans-serif;margin:24px;color:#111;max-width:1180px}
+body{font:14px/1.45 -apple-system,system-ui,sans-serif;margin:24px;color:#111}
 h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:26px 0 6px}
 .sub{color:#555;margin-bottom:14px}.stats{display:flex;gap:12px;flex-wrap:wrap}
 .stat{border:1px solid #ddd;border-radius:8px;padding:8px 14px;min-width:120px}
 .stat b{display:block;font-size:20px}.bad{color:#dc2626}
-table{border-collapse:collapse;width:100%}td,th{padding:4px 8px;border-bottom:1px solid #eee;text-align:left}
+table{border-collapse:collapse;width:100%;max-width:1180px}td,th{padding:4px 8px;border-bottom:1px solid #eee;text-align:left}
 th{color:#555;font-weight:600}canvas{display:block;max-width:100%}
 .key span{display:inline-block;width:12px;height:12px;vertical-align:-2px;margin:0 4px 0 12px;border-radius:2px}
-.path{display:flex;align-items:flex-start;gap:6px;overflow-x:auto;padding:6px 0 10px}
+.path{position:relative;padding:6px 0 10px}
+.path.flat{display:flex;flex-wrap:wrap;align-items:flex-start}
+.row{display:flex;align-items:flex-start;margin-top:46px}.row:first-child{margin-top:0}
+.unit{display:flex;align-items:flex-start;gap:6px;margin-right:6px;flex:none}
+.pathlines{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.pathlines path{fill:none;stroke:#9ca3af;stroke-width:1.5;stroke-linejoin:round}
 .col{min-width:132px}.col h4{margin:0 0 4px;font-size:12px;color:#555;font-weight:600}
 .node{border-radius:8px;padding:5px 8px;margin-bottom:6px;font-size:12px;border:1px solid;font-family:ui-monospace,monospace}
 .node small{display:block;color:#555;font-family:-apple-system,system-ui,sans-serif}
@@ -206,10 +211,34 @@ const lastSeen={},flapAt={},flapCnt={};
 T.forEach(t=>t.hops.forEach(h=>h.ips.forEach(ip=>{(lastSeen[h.n]=lastSeen[h.n]||{})[ip]=t.t})));
 events.forEach(e=>{flapAt[e.n]=e.t;flapCnt[e.n]=(flapCnt[e.n]||0)+1});
 const ago=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),r=s%60;return h?`${h}h ${m}m`:m?`${m}m ${r}s`:`${r}s`};
+// Pack the hop "units" into rows ourselves (indenting rows 2+) and draw a connector line from the end of
+// each row to the start of the next, so a wrapped path still reads as one continuous chain.
+function layoutPath(c){
+  const IND=44,kids=Array.from(c.children),ws=kids.map(k=>k.offsetWidth+8),avail=c.clientWidth;
+  const rows=[[]];let used=0;
+  kids.forEach((k,i)=>{const lim=avail-(rows.length>1?IND:0);
+    if(used+ws[i]>lim&&rows[rows.length-1].length){rows.push([]);used=0}
+    rows[rows.length-1].push(k);used+=ws[i]});
+  c.innerHTML='';c.className='path';
+  const els=rows.map((r,i)=>{const d=document.createElement('div');d.className='row';if(i)d.style.marginLeft=IND+'px';
+    r.forEach(k=>d.appendChild(k));c.appendChild(d);return d});
+  if(els.length<2)return;
+  const NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg'),cr=c.getBoundingClientRect();
+  svg.setAttribute('class','pathlines');
+  const rel=e=>{const r=e.getBoundingClientRect();return{l:r.left-cr.left,r:r.right-cr.left,t:r.top-cr.top,b:r.bottom-cr.top,m:(r.top+r.bottom)/2-cr.top}};
+  for(let i=1;i<els.length;i++){
+    const prev=els[i-1],cur=els[i],pa=prev.querySelector('.arrow'),ca=cur.querySelector('.arrow');
+    const pr=rel(prev),cu=rel(cur),last=rel(prev.lastElementChild);
+    const y1=pa?rel(pa).m:pr.t+34,y2=ca?rel(ca).m:cu.t+34,x2=ca?rel(ca).l:cu.l;
+    const x1=last.r+2,xR=Math.min(x1+14,cr.width-2),ym=(pr.b+cu.t)/2,xL=IND/2;
+    const p=document.createElementNS(NS,'path');
+    p.setAttribute('d',`M${x1} ${y1} H${xR} V${ym} H${xL} V${y2} H${x2-1}`);svg.appendChild(p);}
+  c.appendChild(svg);
+}
 function renderPath(){
   if(!T.length){$('path').textContent='No traces yet.';return}
   const now=Date.now()/1000,Lt=T[T.length-1];
-  let html='<div class="col"><h4>start</h4><div class="node none">this Mac</div></div>';
+  let html='<div class="unit"><div class="col"><h4>start</h4><div class="node none">this Mac</div></div></div>';
   let lastAns=0;for(let n=1;n<=maxHop;n++)if(Object.keys(lastSeen[n]||{}).length)lastAns=n;
   for(let n=1;n<=Math.min(maxHop,lastAns+1);n++){
     const h=Lt.hops[n-1],cur=h?h.ips:[];
@@ -223,14 +252,14 @@ function renderPath(){
       nodes+=`<div class="node ${cls}">${ip}<small>${sub}</small></div>`});
     if(more)nodes+=`<div class="flap">+${more} more seen</div>`;
     const fl=flapCnt[n]?`<div class="flap ${now-flapAt[n]<600?'hot':''}">flapped ${ago(now-flapAt[n])} ago · ${flapCnt[n]}×</div>`:'<div class="flap">stable</div>';
-    html+=`<div class="arrow">→</div><div class="col"><h4>hop ${n}</h4>${nodes}${fl}</div>`;
+    html+=`<div class="unit"><div class="arrow">→</div><div class="col"><h4>hop ${n}</h4>${nodes}${fl}</div></div>`;
   }
-  if(maxHop>lastAns+1)html+=`<div class="arrow">→</div><div class="col"><h4>hops ${lastAns+2}–${maxHop}</h4><div class="node none">no reply<small>silent, ignores traceroute</small></div></div>`;
+  if(maxHop>lastAns+1)html+=`<div class="unit"><div class="arrow">→</div><div class="col"><h4>hops ${lastAns+2}–${maxHop}</h4><div class="node none">no reply<small>silent, ignores traceroute</small></div></div></div>`;
   if(!Lt.hops.some(h=>h.ips.includes(D.host))){const lp=Ps[Ps.length-1],up=lp&&lp.ms!=null;
-    html+=`<div class="arrow">→</div><div class="col"><h4>destination</h4><div class="node ${lp?(up?'on':'off'):'none'}">${D.host}<small>${lp?(up?'SSH port '+lp.ms+' ms':'SSH port not answering'):'no TCP data'}</small></div></div>`}
-  $('path').innerHTML=html;
+    html+=`<div class="unit"><div class="arrow">→</div><div class="col"><h4>destination</h4><div class="node ${lp?(up?'on':'off'):'none'}">${D.host}<small>${lp?(up?'SSH port '+lp.ms+' ms':'SSH port not answering'):'no TCP data'}</small></div></div></div>`}
+  const pc=$('path');pc.className='path flat';pc.innerHTML=html;layoutPath(pc);
 }
-renderPath();setInterval(renderPath,1000);
+renderPath();setInterval(renderPath,1000);window.addEventListener('resize',renderPath);
 $('ev').innerHTML=events.length?'<tr><th>Time</th><th>Hop</th><th>Was</th><th>Now</th></tr>'+events.slice(-50).reverse()
  .map(e=>`<tr><td>${fmt(e.t)}</td><td>${e.n}</td><td>${e.from}</td><td>${e.to}</td></tr>`).join(''):'<tr><td>None observed.</td></tr>';
 let rows='<tr><th>Hop</th><th>Usual router</th><th>Loss</th><th>Avg RTT</th><th>Max RTT</th></tr>';
