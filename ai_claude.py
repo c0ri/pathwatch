@@ -18,7 +18,9 @@ def complete(system, user, model=None, api_key=None, max_tokens=16000, **_):
     try:
         import anthropic
     except ImportError:
-        raise ProviderError("The Claude provider needs the Anthropic SDK:  pip install anthropic")
+        raise ProviderError("The Claude provider needs the Anthropic SDK. Install it in the project venv: "
+                            "python3 -m venv .venv && .venv/bin/pip install -r requirements.txt, "
+                            "then run pathwatch with .venv/bin/python (OpenAI and Grok need nothing extra).")
     model = model or DEFAULT_MODEL
     kwargs = {"model": model, "max_tokens": max_tokens, "system": system,
               "messages": [{"role": "user", "content": user}]}

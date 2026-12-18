@@ -146,13 +146,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
         try:
             self._route(path, body)
         except ai.NeedKey as e:
+            print(f"AI evaluation failed (key): {e}")
             self._json(401, {"error": str(e)})
         except ai.ProviderError as e:
+            print(f"AI evaluation failed: {e}")
             self._json(502, {"error": str(e)})
         except ValueError as e:
             self._json(400, {"error": str(e)})
         except Exception as e:  # never leak internals or request data
-            print(f"server error on {path}: {type(e).__name__}")
+            print(f"server error on {path}: {type(e).__name__}: {str(e)[:200]}")
             self._json(500, {"error": "internal error (see the pathwatch terminal)"})
 
     def _route(self, path, body):
@@ -181,8 +183,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if not _analysis_lock.acquire(blocking=False):
                 return self._json(409, {"error": "an evaluation is already running"})
             try:
+                print(f"AI evaluation started ({o['provider']})...")
                 record = ai.run_analysis(o, key)
                 pw.make_report(24)
+                print("AI evaluation saved to analysis.json")
             finally:
                 _analysis_lock.release()
             return self._json(200, {"analysis": record})

@@ -2,21 +2,39 @@
 
 A tiny hop-by-hop network path monitor with a self-refreshing visual report. It helps answer
 "is my connection to host X dropping, and where?", in the spirit of ThousandEyes / NetBeez / PingPlotter,
-with no dependencies beyond Python 3 and the system `traceroute`.
+with no dependencies beyond Python 3 and the system `traceroute`. (Only the optional Claude AI evaluation needs one
+extra package; see Setup.)
 
 ## What it does
 
 - Every 30 s runs `traceroute` to the target (per-hop router IPs, loss, RTT).
 - Every 5 s times a TCP connect to the target port (default 22, so it measures what SSH needs).
-- Writes everything to `pathwatch.jsonl` and regenerates a single-file `report.html` that refreshes itself.
+- Writes everything to `pathwatch.jsonl` and regenerates a single-file `report.html`; the page refreshes itself every 30 s
+  (paused while a dialog is open).
+- Looks up the owner/ASN of public hops, and can optionally ask an AI model to troubleshoot what it sees.
+
+## Setup
+
+The collector and report use only the Python standard library. The **Claude** AI provider also needs the `anthropic`
+package, so use a virtual environment. OpenAI and Grok need nothing extra, and without AI you don't need a venv at all:
+
+```
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+```
+
+Then run everything with `.venv/bin/python pathwatch.py ...` instead of `python3 pathwatch.py ...` (or `source
+.venv/bin/activate` once per terminal). The collector has to be started from the venv for Claude evaluations to work;
+if it was started with the system Python, restart it.
 
 ## Usage
 
 ```
 python3 pathwatch.py run HOST [--port 22] [--trace-interval 30] [--tcp-interval 5] [--hours 24]
+                              [--no-asn] [--no-serve] [--web-port 8765]
 python3 pathwatch.py report          # rebuild report.html from the saved log
 python3 pathwatch.py serve           # serve the report with settings / AI / PDF, without collecting
-python3 pathwatch.py analyze         # optional: AI evaluation of the data (see below)
+python3 pathwatch.py analyze         # optional: AI evaluation from the command line (see below)
 ```
 
 `run` also starts a small local web server and prints its address (default `http://127.0.0.1:8765/`; `--web-port` to
@@ -52,28 +70,32 @@ Use `run --no-asn` to turn lookups off.
 
 ## AI evaluation (optional)
 
-`analyze` builds a compact text summary of the collected data (connect-time statistics, failure runs, per-hop loss,
+The easiest way is the blue **Run AI Troubleshooting / Evaluation** button in the report (see the next section).
+From the command line, `analyze` does the same thing. It builds a compact text summary of the collected data (connect-time statistics, failure runs, per-hop loss,
 RTT, owners and flaps), sends it to a model you choose, and saves the answer to `analysis.md` / `analysis.json`.
-The report then shows it in an **AI evaluation** box. It is opt-in: nothing is sent unless you run it.
+The report shows it in an **AI evaluation** box near the top (it stays there until you run a new one). It is opt-in:
+nothing is sent unless you run it, and you are asked to confirm first.
 
 ```
 python3 pathwatch.py analyze --dry-run                    # print exactly what would be sent; send nothing
 python3 pathwatch.py analyze                              # Claude (default), asks for confirmation first
 python3 pathwatch.py analyze --provider openai --redact   # OpenAI, with all IPs and the target name masked
+python3 pathwatch.py analyze --redact --redact-owners     # also hide AS owner names
 python3 pathwatch.py analyze --provider grok --hours 24 --notes "double NAT, Wi-Fi extender"
 ```
 
 | Provider | Key | Default model | Needs |
 |---|---|---|---|
-| `claude` | `ANTHROPIC_API_KEY`, or `ant auth login` | `claude-opus-5-5` | `pip install anthropic` |
+| `claude` | `ANTHROPIC_API_KEY`, or `ant auth login` | `claude-opus-5-5` | `pip install -r requirements.txt` (in the venv) |
 | `openai` | `OPENAI_API_KEY` | `gpt-6.2-sol` | nothing extra |
 | `grok` | `XAI_API_KEY` | `grok-4.7` | nothing extra |
 
-- **Keys** are read from the environment (`--key-env NAME` to use another variable). If none is set, you are asked
-  on a hidden prompt. They are never written to disk or to the report.
+- **Keys** (command line) come from the environment (`--key-env NAME` to use another variable), then from a key saved
+  in the report's Settings, otherwise a hidden prompt. They are never written to the report or the log. See the
+  next section for how the Settings dialog stores them.
 - **Privacy:** the summary contains hop IP addresses, owner names, timings and your `--notes` text. `--redact` replaces
-  every IP and the target name with labels (`LAN-1`, `PUB-3`, `TARGET`); AS numbers and owner names stay so the model
-  can reason about transit networks, but they do reveal your ISP. Always check `--dry-run` first, and check your
+  every IP and the target name with labels (`LAN-1`, `PUB-3`, `TARGET`). AS numbers and owner names stay by default
+  so the model can reason about transit networks, but they do reveal your ISP; `--redact-owners` hides them too. Always check `--dry-run` first, and check your
   organisation's policy before sending network data to an external service.
 - **Models and endpoints** change often; override with `--model` and `--base-url`. OpenAI and xAI are called through
   the Responses API.
@@ -82,12 +104,17 @@ python3 pathwatch.py analyze --provider grok --hours 24 --notes "double NAT, Wi-
 
 ## Settings, masking and PDF (in the report)
 
-With the report open from the local server you get three buttons at the top right:
+With the report open from the local server you get four buttons at the top right:
+
+- **Run AI Troubleshooting / Evaluation** (blue) shows what will be sent (provider, model, size, what is masked),
+  asks you to confirm, then runs the evaluation and shows the result in the AI box at the top. If something goes wrong
+  the dialog shows `FAILED:` with the reason, and the terminal running pathwatch prints it too. The same button
+  appears in the AI box until you have run one.
 
 - **Mask IPs** hides every IP address and the target name on screen (LAN-1, PUB-2, TARGET, ...), handy for screenshots.
-- **⚙ Settings** is where you pick the AI provider and model, paste an API key, choose how much history to
-  summarise, add notes, and decide what gets masked. **Preview** shows the exact text that would be sent, and
-  **Run evaluation** asks for a final confirmation before sending anything.
+- **⚙ Settings** is where you pick the AI provider and model, paste an API key (Save key does not send anything),
+  choose how much history to summarise, add notes, and decide what gets masked. **Preview** shows the exact text
+  that would be sent, and **Run evaluation** is the same confirm-then-send flow as the blue button.
 - **PDF** downloads the report as one continuous page, with options to mask IPs, hide network owners (ASN names)
   and leave out the AI evaluation. It uses headless Chrome/Chromium/Edge if installed (set `PATHWATCH_CHROME` to
   point at one); otherwise it falls back to the browser's print dialog, which can also save as PDF.
@@ -99,6 +126,14 @@ provider's environment variable (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `XAI_API
 
 The server listens on 127.0.0.1 only, checks the Host and Origin headers, and requires a per-run secret on every
 change request, so other web pages in your browser can't use it.
+
+## Troubleshooting
+
+- **"The Claude provider needs the Anthropic SDK"**: the collector isn't running from the venv. See Setup.
+- **Settings are greyed out / yellow notice**: the report was opened as a plain file. Open the address `run` prints.
+- **`FAILED: ...` after Send**: the message is the provider's reason (bad key, unknown model, rate limit). Fix it in
+  Settings; models and endpoints change, so the model name and base URL can be overridden there.
+- **Port 8765 busy**: pathwatch uses the next free port and prints it; or choose one with `--web-port`.
 
 ## Notes
 

@@ -1,0 +1,2 @@
+# Only needed for the Claude provider in AI evaluation. Everything else is standard library.
+anthropic>=0.125
