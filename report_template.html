@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>pathwatch</title>
+<style>
+@page{size:A4 landscape;margin:12mm}
+html,body{background:#fff}
+body{font:14px/1.45 -apple-system,system-ui,sans-serif;margin:24px;color:#111}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:26px 0 6px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+.tbtn{font:inherit;font-size:13px;padding:5px 11px;border:1px solid #d1d5db;border-radius:8px;background:#fff;cursor:pointer;color:#111}
+.tbtn:hover{background:#f3f4f6}.tbtn.on{background:#111;color:#fff;border-color:#111}.tbtn.gear{font-size:17px;padding:2px 10px;line-height:1.4}
+.sub{color:#555;margin-bottom:14px}.stats{display:flex;gap:12px;flex-wrap:wrap}
+.stat{border:1px solid #ddd;border-radius:8px;padding:8px 14px;min-width:120px}
+.stat b{display:block;font-size:20px}.bad{color:#dc2626}
+table{border-collapse:collapse;width:100%;max-width:1180px}td,th{padding:4px 8px;border-bottom:1px solid #eee;text-align:left}
+th{color:#555;font-weight:600}canvas{display:block;max-width:100%}
+.key span{display:inline-block;width:12px;height:12px;vertical-align:-2px;margin:0 4px 0 12px;border-radius:2px}
+.path{position:relative;padding:6px 0 10px}
+.path.flat{display:flex;flex-wrap:wrap;align-items:flex-start}
+.row{display:flex;align-items:flex-start;margin-top:46px}.row:first-child{margin-top:0}
+.unit{display:flex;align-items:flex-start;gap:6px;margin-right:6px;flex:none}
+.pathlines{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.pathlines path{fill:none;stroke:#9ca3af;stroke-width:1.5;stroke-linejoin:round}
+.col{min-width:132px}.col h4{margin:0 0 4px;font-size:12px;color:#555;font-weight:600}
+.node{border-radius:8px;padding:5px 8px;margin-bottom:6px;font-size:12px;border:1px solid;font-family:ui-monospace,monospace}
+.node small{display:block;color:#555;font-family:-apple-system,system-ui,sans-serif}
+.node small.own{color:#1f2937;font-weight:600;margin-top:2px;max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.node.on{background:#dcfce7;border-color:#16a34a}.node.off{background:#fee2e2;border-color:#dc2626}
+.node.warn{background:#fef3c7;border-color:#f59e0b}.node.none{background:#f3f4f6;border-color:#d1d5db;color:#6b7280}
+.arrow{align-self:flex-start;color:#9ca3af;padding-top:22px}.flap{font-size:11px;color:#555}.flap.hot{color:#b45309;font-weight:600}
+.aibox{border:1px solid #c7d2fe;background:#f5f7ff;border-radius:10px;padding:8px 16px;margin:16px 0;max-width:980px}
+.aibox summary{cursor:pointer;font-weight:600}.aibox summary small{font-weight:400;color:#555;margin-left:8px}
+.aibody h3{font-size:14px;margin:14px 0 4px}.aibody p{margin:4px 0}.aibody ul,.aibody ol{margin:4px 0 4px 20px;padding:0}
+.aibody code{background:#e8ebf7;padding:1px 4px;border-radius:4px;font-size:12.5px}
+.aibody pre{background:#1f2937;color:#e5e7eb;padding:8px 10px;border-radius:6px;overflow-x:auto;font-size:12.5px}
+.aibody table{margin:6px 0;font-size:13px;max-width:100%;width:auto}.aibody th,.aibody td{border:1px solid #dfe3f3;padding:3px 8px}
+.aibody .warn{color:#555;font-size:12px;margin-top:10px}
+#tip{position:fixed;background:#111;color:#fff;padding:5px 8px;border-radius:5px;font-size:12px;pointer-events:none;display:none;white-space:pre}
+.note{color:#555;font-size:13px;max-width:900px}
+dialog{border:1px solid #ccc;border-radius:12px;padding:16px 22px 18px;width:min(640px,calc(100% - 40px));box-shadow:0 10px 40px rgba(0,0,0,.25);color:#111}
+dialog::backdrop{background:rgba(0,0,0,.35)}dialog h3{margin:0 0 6px;font-size:17px}
+fieldset{border:1px solid #e5e7eb;border-radius:8px;margin:12px 0;padding:6px 14px 12px}legend{font-weight:600;font-size:13px;padding:0 6px}
+dialog label{display:block;margin:9px 0 3px;font-size:13px;color:#374151}
+dialog input[type=text],dialog input[type=password],dialog select,dialog textarea{width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid #d1d5db;border-radius:6px;font:inherit;background:#fff}
+dialog label.chk{display:flex;gap:8px;align-items:flex-start;color:#111;margin:7px 0}dialog label.chk input{margin-top:3px}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.btns.end{justify-content:flex-end}
+.btns button{font:inherit;font-size:13px;padding:6px 12px;border:1px solid #d1d5db;border-radius:8px;background:#fff;cursor:pointer}
+.btns button.primary{background:#2563eb;border-color:#2563eb;color:#fff}.btns button:disabled{opacity:.5;cursor:default}
+.msg{font-size:13px;margin-top:8px}.msg.err{color:#b91c1c}.msg.ok{color:#15803d}.hint{font-size:12px;color:#6b7280}
+.srvwarn{background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:8px 12px;font-size:13px;margin:8px 0}
+pre.preview{max-height:260px;overflow:auto;background:#f3f4f6;border-radius:6px;padding:8px;font-size:11.5px;white-space:pre-wrap}
+body.print .tools,body.print dialog{display:none!important}body.print .path{break-inside:avoid}body.print tr{break-inside:avoid}
+@media print{
+  .tools,dialog,#tip{display:none!important}body{margin:0}
+  h1,h2{break-after:avoid}.path{break-inside:avoid}tr{break-inside:avoid}.stat,.aibox,.unit,.node,table,canvas,.row{break-inside:avoid}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}canvas{max-width:100%;height:auto!important}
+}
+</style></head><body>
+<div class="top"><div><h1>pathwatch</h1><div class="sub" id="sub"></div></div>
+<div class="tools" id="tools">
+  <button class="tbtn" id="bMask" title="Hide IP addresses on screen (handy for screenshots)">Mask IPs</button>
+  <button class="tbtn" id="bPdf">PDF</button>
+  <button class="tbtn gear" id="bSet" aria-label="Settings" title="Settings">&#9881;</button>
+</div></div>
+<div class="stats" id="stats"></div>
+<details id="ai" class="aibox" open style="display:none"><summary id="aisum"></summary><div id="aibody" class="aibody"></div></details>
+<h2>Live path <span class="key"><span style="background:#16a34a"></span>answering now
+<span style="background:#dc2626"></span>alternate router, not answering now<span style="background:#f59e0b"></span>hop silent in latest trace</span></h2>
+<div class="path" id="path"></div>
+<p class="note">Each column is a hop; routers seen at that hop in the last 6 hours are stacked. Two boxes at one hop means traffic is
+alternating between them (usually your ISP load-balancing). "Flapped" is when the active router at that hop last changed.</p>
+<h2>Path timeline <span class="key"><span style="background:#16a34a"></span>responding
+<span style="background:#f59e0b"></span>partial loss<span style="background:#dc2626"></span>no reply
+<span style="background:#2563eb"></span>different router than usual (reroute)</span></h2>
+<canvas id="hm"></canvas>
+<p class="note">Each column is one traceroute, each row a hop. Blue means that hop answered from a different IP than
+it normally does. Many routers rate-limit ICMP, so red/amber on a middle hop is only a real problem if the hops after it
+(and the last row) are red too. Load-balanced paths can also show blue without anything being wrong.</p>
+<h2>SSH port connect time</h2><canvas id="tcp"></canvas>
+<h2>Route changes</h2><table id="ev"></table>
+<h2>Per-hop summary</h2><table id="hops"></table>
+<div id="tip"></div>
+
+<dialog id="dSet">
+  <h3>Settings</h3>
+  <div class="srvwarn" id="srvWarn" hidden>Settings and AI evaluation need pathwatch's local server, and this page was opened as a plain file.
+    Run <code>python3 pathwatch.py serve</code> (or <code>run</code>) and open <code>http://127.0.0.1:8765</code>.</div>
+  <fieldset id="fsKey"><legend>AI provider</legend>
+    <label for="sProv">Provider</label>
+    <select id="sProv"><option value="claude">Claude (Anthropic)</option><option value="openai">OpenAI</option><option value="grok">Grok (xAI)</option></select>
+    <label for="sModel">Model</label><input type="text" id="sModel" autocomplete="off">
+    <label for="sKey">API key</label><input type="password" id="sKey" autocomplete="off" placeholder="paste a key to set or replace it">
+    <div class="hint" id="sKeyState"></div>
+    <label class="chk"><input type="checkbox" id="sRemember"><span>Remember on this computer. Saved in <code>~/.config/pathwatch</code>, readable only by you,
+      never in the project folder or the report. Unchecked keeps it in memory until pathwatch stops.</span></label>
+    <div class="btns"><button id="bSaveKey">Save key</button><button id="bClearKey">Remove key</button></div>
+    <details style="margin-top:8px"><summary class="hint">Advanced</summary><label for="sBase">Base URL (OpenAI / Grok)</label><input type="text" id="sBase" autocomplete="off"></details>
+  </fieldset>
+  <fieldset id="fsAi"><legend>AI evaluation</legend>
+    <label for="sHours">History to summarise</label>
+    <select id="sHours"><option value="1">last 1 hour</option><option value="3">last 3 hours</option><option value="6">last 6 hours</option><option value="24">last 24 hours</option></select>
+    <label for="sNotes">Notes for the model (optional)</label><textarea id="sNotes" rows="2" placeholder="e.g. double NAT, Wi-Fi extender, ISP in Japan"></textarea>
+    <label class="chk"><input type="checkbox" id="sMaskIp"><span>Mask IP addresses and the target name before sending</span></label>
+    <label class="chk"><input type="checkbox" id="sMaskOwner"><span>Also hide network owners (ASN names). AS names reveal your ISP.</span></label>
+    <div class="btns"><button id="bPreview">Preview what will be sent</button><button id="bRun" class="primary">Run evaluation&hellip;</button></div>
+    <div id="aiConfirm" class="msg" hidden></div>
+    <div id="aiStatus" class="msg"></div><pre class="preview" id="aiPreview" hidden></pre>
+  </fieldset>
+  <div class="btns end"><button id="bSetClose">Close</button></div>
+</dialog>
+
+<dialog id="dPdf">
+  <h3>Export PDF</h3>
+  <p class="hint">Exports this report as shown (the last 24 hours of data). Charts, the live path and the AI evaluation are included.</p>
+  <label class="chk"><input type="checkbox" id="pMaskIp"><span>Mask IP addresses and the target name</span></label>
+  <label class="chk"><input type="checkbox" id="pMaskOwner"><span>Hide network owners (ASN names)</span></label>
+  <label class="chk"><input type="checkbox" id="pAi" checked><span>Include the AI evaluation (if there is one)</span></label>
+  <div class="msg" id="pStatus"></div>
+  <div class="btns end"><button id="bPdfPrint">Use print dialog</button><button id="bPdfGo" class="primary">Download PDF</button><button id="bPdfClose">Cancel</button></div>
+</dialog>
+
+<script>
+const D=__DATA__,T=D.traces,P=D.tcp,IP=D.ipinfo||{};
+const SRV='__PW_SRV__',SRVON=!SRV.startsWith('__');
+const Q=new URLSearchParams(location.search),PRINT=Q.get('print')==='1';
+const $=id=>document.getElementById(id);
+const fmt=t=>new Date(t*1000).toLocaleString();
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const MASK={ip:false,owner:false};let AIHIDE=false;
+if(PRINT){MASK.ip=Q.get('maskip')==='1';MASK.owner=Q.get('maskowner')==='1';AIHIDE=Q.get('ai')==='0';document.body.classList.add('print')}
+else{try{MASK.ip=sessionStorage.getItem('pwMaskIp')==='1'}catch(e){}}
+
+const maxHop=Math.max(1,...T.map(t=>t.hops.length));
+const mode={};
+for(let n=1;n<=maxHop;n++){const c={};T.forEach(t=>{const h=t.hops[n-1];if(h&&h.ips[0])c[h.ips[0]]=(c[h.ips[0]]||0)+1});
+  const e=Object.entries(c).sort((a,b)=>b[1]-a[1]);mode[n]=e.length?e[0][0]:null;}
+
+// ---- masking: every IP becomes a stable label (LAN-1, PUB-3, TARGET); the AI text may already carry labels
+const LABELS=Object.assign({},(D.analysis&&D.analysis.labels)||{}),CNT={};
+Object.values(LABELS).forEach(l=>{const m=/^([A-Z]+)-(\d+)$/.exec(l);if(m)CNT[m[1]]=Math.max(CNT[m[1]]||0,+m[2])});
+function addLabel(ip){if(!ip||LABELS[ip])return;if(ip===D.hostip){LABELS[ip]='TARGET';return}
+  const pre={private:'LAN',cgnat:'CGNAT',public:'PUB'}[(IP[ip]||{}).cls]||'OTHER';CNT[pre]=(CNT[pre]||0)+1;LABELS[ip]=pre+'-'+CNT[pre]}
+for(let n=1;n<=maxHop;n++)T.forEach(t=>{const h=t.hops[n-1];h&&h.ips.forEach(addLabel)});addLabel(D.hostip);
+const disp=ip=>!ip?'*':(MASK.ip?(LABELS[ip]||'IP-?'):ip);
+const hostName=()=>MASK.ip?'TARGET':D.host;
+const ipRe=/\b(?:\d{1,3}\.){3}\d{1,3}\b/g;
+function maskText(s){if(!MASK.ip)return s;
+  Object.keys(LABELS).sort((a,b)=>b.length-a.length).forEach(ip=>{s=s.split(ip).join(LABELS[ip])});
+  if(D.host&&!/^[\d.]+$/.test(D.host))s=s.split(D.host).join('TARGET');
+  return s.replace(ipRe,'IP-x')}
+
+// Owner/ASN label for a hop IP: public IPs show "AS<n> <name>"; ISP-internal CGNAT is labelled; private IPs get nothing.
+function owner(ip){const i=IP[ip];if(!i)return null;
+  if(i.cls==='cgnat')return{t:'ISP-internal (CGNAT)',full:'100.64.0.0/10 shared address space (RFC 6598)'};
+  if(i.cls!=='public')return null;
+  if(MASK.owner)return{t:'network (hidden)',full:'owner hidden'};
+  if(!i.asn)return{t:'owner lookup pending',full:'run with ASN lookups enabled'};
+  if(i.asn==='NA')return{t:'owner unknown',full:'no BGP origin found'};
+  const nm=(i.name||'').replace(/,\s*[A-Z]{2}$/,'').replace(/^.*? - /,'');
+  return{t:`AS${i.asn} ${nm.length>22?nm.slice(0,21)+'…':nm}`,full:`AS${i.asn} ${i.name}${MASK.ip?'':' · '+i.prefix} · ${i.cc}`};}
+const ownerHtml=ip=>{const o=owner(ip);return o?`<small class="own" title="${esc(o.full)}">${esc(o.t)}</small>`:''};
+const ownerText=ip=>{const o=owner(ip);return o?esc(o.full):''};
+const ownerSuffix=ip=>{const o=owner(ip);return o?` [${o.t}]`:''};
+
+// Minimal Markdown -> HTML for the AI evaluation. Input is untrusted model output: escape first, then add tags.
+function md(src){
+  const inl=t=>t.replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/\*([^*\s][^*]*)\*/g,'<i>$1</i>');
+  let out='',list=null,tbl=null,code=false;
+  const close=()=>{if(list){out+=`</${list}>`;list=null}if(tbl){out+='</table>';tbl=null}};
+  for(const raw of String(src).split('\n')){
+    const l=esc(raw);
+    if(/^```/.test(raw)){close();out+=code?'</pre>':'<pre>';code=!code;continue}
+    if(code){out+=l+'\n';continue}
+    let m;
+    if(m=l.match(/^#{1,4}\s+(.*)/)){close();out+=`<h3>${inl(m[1])}</h3>`}
+    else if(/^\s*\|/.test(l)){
+      if(/^\s*\|[\s:|-]+\|\s*$/.test(l))continue;
+      const cells=l.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.trim());
+      if(!tbl){close();tbl=1;out+='<table>';out+='<tr>'+cells.map(c=>`<th>${inl(c)}</th>`).join('')+'</tr>'}
+      else out+='<tr>'+cells.map(c=>`<td>${inl(c)}</td>`).join('')+'</tr>'}
+    else if(m=l.match(/^\s*[-*]\s+(.*)/)){if(list!=='ul'){close();out+='<ul>';list='ul'}out+=`<li>${inl(m[1])}</li>`}
+    else if(m=l.match(/^\s*\d+[.)]\s+(.*)/)){if(list!=='ol'){close();out+='<ol>';list='ol'}out+=`<li>${inl(m[1])}</li>`}
+    else if(!l.trim())close();
+    else{close();out+=`<p>${inl(l)}</p>`}}
+  close();if(code)out+='</pre>';return out;}
+function renderAnalysis(){const box=$('ai');
+  if(!D.analysis||AIHIDE){box.style.display='none';return}
+  const a=D.analysis;box.style.display='';
+  $('aisum').innerHTML=`AI evaluation<small>${esc(a.provider)} · ${esc(a.model)} · ${fmt(a.t)} · last ${a.hours} h · IPs ${a.redacted?'masked when sent':'included when sent'}</small>`;
+  $('aibody').innerHTML=md(maskText(a.text))+'<div class="warn">Generated by an AI model from a summary of these measurements. It can be wrong; check it against the charts below before acting.</div>';}
+
+// ---- derived data
+const last={},events=[];
+T.forEach(t=>t.hops.forEach(h=>{const ip=h.ips[0];if(!ip)return;
+  if(last[h.n]&&last[h.n]!==ip)events.push({t:t.t,n:h.n,from:last[h.n],to:ip});last[h.n]=ip;}));
+const okP=P.filter(p=>p.ms!=null),failP=P.length-okP.length;
+const ms=okP.map(p=>p.ms).sort((a,b)=>a-b),q=f=>ms.length?ms[Math.min(ms.length-1,Math.floor(ms.length*f))]:0;
+// Many hosts/firewalls ignore traceroute at the last hop, so "traceroute didn't reach" alone is not an outage.
+// Count a trace as down only if the SSH port also failed in the 15s around it (skip traces with no TCP data nearby).
+const Ps=P.slice().sort((a,b)=>a.t-b.t);
+function lowerBound(x){let lo=0,hi=Ps.length;while(lo<hi){const m=(lo+hi)>>1;Ps[m].t<x?lo=m+1:hi=m}return lo}
+function hostDown(t){if(t.reached)return false;let i=lowerBound(t.t-15),n=0;
+  for(;i<Ps.length&&Ps[i].t<=t.t+15;i++){n++;if(Ps[i].ms!=null)return false}return n>0}
+const unreached=T.filter(hostDown).length;
+function renderHead(){
+  $('sub').textContent=`${hostName()}:${D.port} · ${T.length?fmt(T[0].t):'no data yet'} → ${T.length?fmt(T[T.length-1].t):''}`;
+  $('stats').innerHTML=[
+   ['TCP probes',P.length],['TCP failures',failP,failP>0],['Median connect',q(.5).toFixed(0)+' ms'],
+   ['p95 connect',q(.95).toFixed(0)+' ms'],['Traces',T.length],['Route changes',events.length,events.length>0],
+   ['Host down (trace + SSH port)',unreached,unreached>0]
+  ].map(([k,v,b])=>`<div class="stat">${k}<b class="${b?'bad':''}">${v}</b></div>`).join('');}
+
+// ---- charts
+function cell(h,n){if(!h)return'#e5e7eb';const s=h.rtts.length+h.lost;
+  if(s&&h.lost===s)return'#dc2626';const ip=h.ips[0];
+  if(ip&&mode[n]&&ip!==mode[n])return'#2563eb';if(h.lost>0)return'#f59e0b';return'#16a34a';}
+const L=170,RH=20,H=170,dpr=window.devicePixelRatio||1,tip=$('tip');
+let W=1000,cw=1;
+function sizeCanvas(cv,w,h){cv.width=w*dpr;cv.height=h*dpr;cv.style.width=w+'px';cv.style.height=h+'px';
+  const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.font='12px ui-monospace,monospace';return x}
+function drawHeat(){
+  const g=sizeCanvas($('hm'),W,maxHop*RH+22);cw=(W-L)/Math.max(1,T.length);
+  for(let n=1;n<=maxHop;n++){g.fillStyle='#333';g.fillText(String(n).padStart(2)+'  '+disp(mode[n]),0,(n-1)*RH+14);
+    T.forEach((t,i)=>{g.fillStyle=cell(t.hops[n-1],n);g.fillRect(L+i*cw,(n-1)*RH+1,Math.ceil(cw),RH-2);});}
+  g.fillStyle='#555';if(T.length){g.fillText(fmt(T[0].t),L,maxHop*RH+16);g.textAlign='right';g.fillText(fmt(T[T.length-1].t),W,maxHop*RH+16);}
+}
+$('hm').onmousemove=e=>{const hm=$('hm'),r=hm.getBoundingClientRect(),x=e.clientX-r.left-L,y=e.clientY-r.top;
+  const i=Math.floor(x/cw),n=Math.floor(y/RH)+1,t=T[i],h=t&&t.hops[n-1];
+  if(!h||x<0){tip.style.display='none';return}
+  tip.textContent=`${fmt(t.t)}\nhop ${n}: ${h.ips.map(ip=>disp(ip)+ownerSuffix(ip)).join(', ')||'no reply'}\n${h.rtts.map(v=>v+' ms').join('  ')}  lost ${h.lost}/${h.rtts.length+h.lost}`;
+  tip.style.display='block';tip.style.left=e.clientX+12+'px';tip.style.top=e.clientY+12+'px';};
+$('hm').onmouseleave=()=>tip.style.display='none';
+function drawTcp(){
+  const c=sizeCanvas($('tcp'),W,H);
+  if(P.length>1){const t0=P[0].t,t1=P[P.length-1].t||t0+1,top=Math.max(50,q(.99)*1.2),X=t=>L+(t-t0)/(t1-t0||1)*(W-L),Y=v=>H-24-Math.min(v,top)/top*(H-34);
+    c.strokeStyle='#e5e7eb';c.fillStyle='#555';[0,.5,1].forEach(f=>{const y=Y(top*f);c.beginPath();c.moveTo(L,y);c.lineTo(W,y);c.stroke();c.fillText((top*f).toFixed(0)+' ms',0,y+4)});
+    c.strokeStyle='#2563eb';c.beginPath();let pen=false;
+    P.forEach(p=>{if(p.ms==null){pen=false;return}const x=X(p.t),y=Y(p.ms);pen?c.lineTo(x,y):c.moveTo(x,y);pen=true});c.stroke();
+    c.strokeStyle='#dc2626';c.lineWidth=2;P.filter(p=>p.ms==null).forEach(p=>{c.beginPath();c.moveTo(X(p.t),10);c.lineTo(X(p.t),H-24);c.stroke()});
+    c.fillStyle='#555';c.fillText(fmt(t0),L,H-6);c.textAlign='right';c.fillText(fmt(t1),W,H-6);}
+}
+// Charts fill the window width (page margin is 24px each side) and redraw on resize; a fixed width when printing to PDF.
+function drawCharts(){W=PRINT?1000:Math.max(600,document.documentElement.clientWidth-48);drawHeat();drawTcp()}
+
+// ---- live path
+const lastSeen={},flapAt={},flapCnt={};
+T.forEach(t=>t.hops.forEach(h=>h.ips.forEach(ip=>{(lastSeen[h.n]=lastSeen[h.n]||{})[ip]=t.t})));
+events.forEach(e=>{flapAt[e.n]=e.t;flapCnt[e.n]=(flapCnt[e.n]||0)+1});
+const ago=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),r=s%60;return h?`${h}h ${m}m`:m?`${m}m ${r}s`:`${r}s`};
+// Pack the hop "units" into rows ourselves (indenting rows 2+) and draw a connector line from the end of
+// each row to the start of the next, so a wrapped path still reads as one continuous chain.
+function layoutPath(c){
+  const IND=44,kids=Array.from(c.children),ws=kids.map(k=>k.offsetWidth+8),avail=c.clientWidth;
+  const rows=[[]];let used=0;
+  kids.forEach((k,i)=>{const lim=avail-(rows.length>1?IND:0);
+    if(used+ws[i]>lim&&rows[rows.length-1].length){rows.push([]);used=0}
+    rows[rows.length-1].push(k);used+=ws[i]});
+  c.innerHTML='';c.className='path';
+  const els=rows.map((r,i)=>{const d=document.createElement('div');d.className='row';if(i)d.style.marginLeft=IND+'px';
+    r.forEach(k=>d.appendChild(k));c.appendChild(d);return d});
+  if(els.length<2)return;
+  const NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg'),cr=c.getBoundingClientRect();
+  svg.setAttribute('class','pathlines');
+  const rel=e=>{const r=e.getBoundingClientRect();return{l:r.left-cr.left,r:r.right-cr.left,t:r.top-cr.top,b:r.bottom-cr.top,m:(r.top+r.bottom)/2-cr.top}};
+  for(let i=1;i<els.length;i++){
+    const prev=els[i-1],cur=els[i],pa=prev.querySelector('.arrow'),ca=cur.querySelector('.arrow');
+    const pr=rel(prev),cu=rel(cur),last=rel(prev.lastElementChild);
+    const y1=pa?rel(pa).m:pr.t+34,y2=ca?rel(ca).m:cu.t+34,x2=ca?rel(ca).l:cu.l;
+    const x1=last.r+2,xR=Math.min(x1+14,cr.width-2),ym=(pr.b+cu.t)/2,xL=IND/2;
+    const p=document.createElementNS(NS,'path');
+    p.setAttribute('d',`M${x1} ${y1} H${xR} V${ym} H${xL} V${y2} H${x2-1}`);svg.appendChild(p);}
+  c.appendChild(svg);
+}
+function renderPath(){
+  if(!T.length){$('path').textContent='No traces yet.';return}
+  const now=Date.now()/1000,Lt=T[T.length-1];
+  let html='<div class="unit"><div class="col"><h4>start</h4><div class="node none">this Mac</div></div></div>';
+  let lastAns=0;for(let n=1;n<=maxHop;n++)if(Object.keys(lastSeen[n]||{}).length)lastAns=n;
+  for(let n=1;n<=Math.min(maxHop,lastAns+1);n++){
+    const h=Lt.hops[n-1],cur=h?h.ips:[];
+    const known=Object.keys(lastSeen[n]||{}).filter(ip=>cur.includes(ip)||Lt.t-lastSeen[n][ip]<=21600)
+      .sort((a,b)=>(cur.includes(b)-cur.includes(a))||(lastSeen[n][b]-lastSeen[n][a]));
+    let nodes='';
+    if(!known.length)nodes='<div class="node none">no reply<small>hop ignores traceroute</small></div>';
+    const act=known.filter(ip=>cur.includes(ip)),alt=known.filter(ip=>!cur.includes(ip)),more=Math.max(0,alt.length-3);
+    act.concat(alt.slice(0,3)).forEach(ip=>{const on=cur.includes(ip),cls=on?'on':(cur.length?'off':'warn');
+      const sub=on?(h.rtts.length?(h.rtts.reduce((a,b)=>a+b)/h.rtts.length).toFixed(1)+' ms':'answering'):`last seen ${ago(now-lastSeen[n][ip])} ago`;
+      nodes+=`<div class="node ${cls}">${esc(disp(ip))}<small>${sub}</small>${ownerHtml(ip)}</div>`});
+    if(more)nodes+=`<div class="flap">+${more} more seen</div>`;
+    const fl=flapCnt[n]?`<div class="flap ${now-flapAt[n]<600?'hot':''}">flapped ${ago(now-flapAt[n])} ago · ${flapCnt[n]}×</div>`:'<div class="flap">stable</div>';
+    html+=`<div class="unit"><div class="arrow">→</div><div class="col"><h4>hop ${n}</h4>${nodes}${fl}</div></div>`;
+  }
+  if(maxHop>lastAns+1)html+=`<div class="unit"><div class="arrow">→</div><div class="col"><h4>hops ${lastAns+2}–${maxHop}</h4><div class="node none">no reply<small>silent, ignores traceroute</small></div></div></div>`;
+  if(!Lt.hops.some(h=>h.ips.includes(D.host))){const lp=Ps[Ps.length-1],up=lp&&lp.ms!=null;
+    html+=`<div class="unit"><div class="arrow">→</div><div class="col"><h4>destination</h4><div class="node ${lp?(up?'on':'off'):'none'}">${esc(hostName())}<small>${lp?(up?'SSH port '+lp.ms+' ms':'SSH port not answering'):'no TCP data'}</small>${ownerHtml(D.hostip)}</div></div></div>`}
+  const pc=$('path');pc.className='path flat';pc.innerHTML=html;layoutPath(pc);
+}
+
+// ---- tables
+function renderTables(){
+  $('ev').innerHTML=events.length?'<tr><th>Time</th><th>Hop</th><th>Was</th><th>Now</th></tr>'+events.slice(-50).reverse()
+   .map(e=>`<tr><td>${fmt(e.t)}</td><td>${e.n}</td><td>${esc(disp(e.from))}</td><td>${esc(disp(e.to))}</td></tr>`).join(''):'<tr><td>None observed.</td></tr>';
+  let rows='<tr><th>Hop</th><th>Usual router</th><th>Owner</th><th>Loss</th><th>Avg RTT</th><th>Max RTT</th></tr>';
+  for(let n=1;n<=maxHop;n++){let s=0,l=0,r=[];T.forEach(t=>{const h=t.hops[n-1];if(h){s+=h.rtts.length+h.lost;l+=h.lost;r.push(...h.rtts)}});
+    rows+=`<tr><td>${n}</td><td>${esc(disp(mode[n]))}</td><td>${ownerText(mode[n])}</td><td>${s?(100*l/s).toFixed(0):0}%</td><td>${r.length?(r.reduce((a,b)=>a+b)/r.length).toFixed(1):'-'} ms</td><td>${r.length?Math.max(...r).toFixed(1):'-'} ms</td></tr>`}
+  $('hops').innerHTML=rows;
+}
+function renderAll(){renderHead();renderAnalysis();renderTables();drawCharts();renderPath();
+  $('bMask').classList.toggle('on',MASK.ip);$('bMask').textContent=MASK.ip?'IPs masked':'Mask IPs'}
+renderAll();
+// One-click PDF: a single continuous page exactly as tall as the report (no page breaks through charts or the path).
+if(PRINT){const st=document.createElement('style'),h=Math.ceil(document.documentElement.scrollHeight)+4;
+  st.textContent=`@page{size:${document.documentElement.clientWidth}px ${h}px;margin:0}`;document.head.appendChild(st)}
+setInterval(renderPath,1000);window.addEventListener('resize',()=>{drawCharts();renderPath()});
+
+// ---- toolbar, settings and PDF dialogs (these need the local server, except masking and the print dialog)
+let ST=null,busy=false;
+async function api(path,body){
+  const r=await fetch(path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json','X-Pathwatch-Nonce':SRV}:{},body:body?JSON.stringify(body):undefined});
+  const j=await r.json().catch(()=>({error:'unexpected response from the server'}));
+  if(!r.ok)throw new Error(j.error||r.statusText);return j}
+const say=(id,text,cls)=>{const e=$(id);e.textContent=text;e.className='msg'+(cls?' '+cls:'')};
+$('bMask').onclick=()=>{MASK.ip=!MASK.ip;try{sessionStorage.setItem('pwMaskIp',MASK.ip?'1':'0')}catch(e){}renderAll()};
+
+let curProv=null;
+function fillProvider(){const p=$('sProv').value,i=ST.providers[p],s=ST.settings;curProv=p;
+  $('sModel').value=(s.models||{})[p]||'';$('sModel').placeholder=i.default_model+' (default)';
+  $('sBase').value=(s.base_urls||{})[p]||'';$('sBase').placeholder=i.default_base||'SDK default';$('sKey').value='';
+  const src={saved:'A key is saved on this computer.',session:'A key is set for this session only (kept in memory).',env:'Using the key from the '+i.env+' environment variable.',
+    sdk:'No key set. The Claude SDK may still sign in through "ant auth login".'}[i.source];
+  $('sKeyState').textContent=src||'No key set.';}
+function fillSettings(){const s=ST.settings;$('sProv').value=s.provider;fillProvider();$('sHours').value=String(s.hours);
+  $('sNotes').value=s.notes||'';$('sMaskIp').checked=!!s.redact_ips;$('sMaskOwner').checked=!!s.redact_owners}
+function formSettings(){const p=curProv||$('sProv').value,s=JSON.parse(JSON.stringify(ST.settings));s.provider=$('sProv').value;s.models=s.models||{};s.base_urls=s.base_urls||{};
+  s.models[p]=$('sModel').value.trim();s.base_urls[p]=$('sBase').value.trim();s.hours=+$('sHours').value;s.notes=$('sNotes').value;
+  s.redact_ips=$('sMaskIp').checked;s.redact_owners=$('sMaskOwner').checked;return s}
+async function persist(){ST.settings=(await api('/api/settings',formSettings())).settings}
+async function openSettings(){
+  $('srvWarn').hidden=SRVON;['fsKey','fsAi'].forEach(id=>$(id).disabled=!SRVON);
+  say('aiStatus','');$('aiPreview').hidden=true;$('aiConfirm').hidden=true;
+  if(SRVON){try{ST=await api('/api/state');fillSettings()}catch(e){say('aiStatus',e.message,'err')}}
+  $('dSet').showModal();}
+$('bSet').onclick=openSettings;
+$('bSetClose').onclick=async()=>{if(SRVON&&ST&&!busy){try{await persist()}catch(e){}}$('dSet').close()};
+$('sProv').onchange=()=>{if(!ST)return;ST.settings=formSettings();fillProvider()};
+$('bSaveKey').onclick=async()=>{const key=$('sKey').value.trim();if(!key){say('aiStatus','Paste a key first.','err');return}
+  try{ST=Object.assign(ST,await api('/api/key',{provider:$('sProv').value,key:key,remember:$('sRemember').checked}));fillProvider();say('aiStatus','Key saved.','ok')}
+  catch(e){say('aiStatus',e.message,'err')}};
+$('bClearKey').onclick=async()=>{try{ST=Object.assign(ST,await api('/api/key',{provider:$('sProv').value,clear:true}));fillProvider();say('aiStatus','Key removed.','ok')}
+  catch(e){say('aiStatus',e.message,'err')}};
+$('bPreview').onclick=async()=>{try{await persist();say('aiStatus','');const r=await api('/api/preview',{});
+  $('aiPreview').hidden=false;$('aiPreview').textContent=`Provider: ${r.provider}   Model: ${r.model}   (${r.chars.toLocaleString()} characters)\n\n--- system prompt ---\n${r.system}\n\n--- message ---\n${r.summary}`}
+  catch(e){say('aiStatus',e.message,'err')}};
+$('bRun').onclick=async()=>{try{await persist();const r=await api('/api/preview',{});const c=$('aiConfirm');c.hidden=false;c.className='msg';
+  c.innerHTML=`This sends about ${r.chars.toLocaleString()} characters to <b>${esc(r.provider)}</b> (model ${esc(r.model)}): hop ${r.redact_ips?'labels (IPs and target name masked)':'IP addresses'}, ${r.redact_owners?'no network owner names':'network owners'}, timings, and your notes. `+
+   '<div class="btns"><button id="bSend" class="primary">Send</button><button id="bNo">Cancel</button></div>';
+  $('bNo').onclick=()=>{c.hidden=true};
+  $('bSend').onclick=async()=>{c.hidden=true;busy=true;$('bRun').disabled=true;say('aiStatus',`Waiting for ${r.provider}… this can take a minute.`);
+    try{const rec=await api('/api/analyze',{});D.analysis=rec.analysis;renderAnalysis();say('aiStatus','Done. The evaluation is at the top of the report.','ok')}
+    catch(e){say('aiStatus',e.message,'err')}finally{busy=false;$('bRun').disabled=false}}}
+  catch(e){say('aiStatus',e.message,'err')}};
+
+function printNow(o){const keep={ip:MASK.ip,owner:MASK.owner,ai:AIHIDE};MASK.ip=o.maskip;MASK.owner=o.maskowner;AIHIDE=!o.ai;renderAll();
+  const done=()=>{window.removeEventListener('afterprint',done);MASK.ip=keep.ip;MASK.owner=keep.owner;AIHIDE=keep.ai;renderAll()};
+  window.addEventListener('afterprint',done);setTimeout(()=>window.print(),50)}
+const pdfOpts=()=>({maskip:$('pMaskIp').checked,maskowner:$('pMaskOwner').checked,ai:$('pAi').checked});
+$('bPdf').onclick=()=>{$('pMaskIp').checked=MASK.ip;$('pMaskOwner').checked=MASK.owner;say('pStatus','');$('bPdfGo').disabled=!SRVON;
+  if(!SRVON)say('pStatus','One-click download needs the local server (python3 pathwatch.py serve). The print dialog works here and can save as PDF.');$('dPdf').showModal()};
+$('bPdfClose').onclick=()=>$('dPdf').close();
+$('bPdfPrint').onclick=()=>{const o=pdfOpts();$('dPdf').close();printNow(o)};
+$('bPdfGo').onclick=async()=>{const o=pdfOpts();say('pStatus','Generating PDF…');$('bPdfGo').disabled=true;
+  try{const r=await fetch('/api/pdf',{method:'POST',headers:{'Content-Type':'application/json','X-Pathwatch-Nonce':SRV},body:JSON.stringify(o)});
+    if(r.status===501){say('pStatus','Chrome was not found for one-click PDF, so the print dialog is used instead.');$('dPdf').close();printNow(o);return}
+    if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error||r.statusText)}
+    const b=await r.blob(),a=document.createElement('a'),d=new Date(),p2=n=>String(n).padStart(2,'0');
+    a.href=URL.createObjectURL(b);a.download=`pathwatch-${d.getFullYear()}${p2(d.getMonth()+1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}.pdf`;
+    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);say('pStatus','PDF downloaded.','ok')}
+  catch(e){say('pStatus',e.message,'err')}finally{$('bPdfGo').disabled=!SRVON}};
+
+// Reload to pick up new data every 30 s, but never while a dialog is open or an analysis is running.
+if(!PRINT)setInterval(()=>{if(!busy&&!document.querySelector('dialog[open]'))location.reload()},30000);
+</script></body></html>

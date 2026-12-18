@@ -225,6 +225,9 @@ __marimo__/
 # Collected data: contains IPs of your network, ISP routers and target host
 pathwatch.jsonl
 pathwatch.meta.json
+pathwatch.asn.json
+analysis.json
+analysis.md
 report.html
 
 # Python / macOS

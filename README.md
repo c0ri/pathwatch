@@ -15,10 +15,14 @@ with no dependencies beyond Python 3 and the system `traceroute`.
 ```
 python3 pathwatch.py run HOST [--port 22] [--trace-interval 30] [--tcp-interval 5] [--hours 24]
 python3 pathwatch.py report          # rebuild report.html from the saved log
+python3 pathwatch.py serve           # serve the report with settings / AI / PDF, without collecting
+python3 pathwatch.py analyze         # optional: AI evaluation of the data (see below)
 ```
 
-Open `report.html` in a browser while `run` is going. Stop with Ctrl-C; history is appended to,
-so restarting keeps the data.
+`run` also starts a small local web server and prints its address (default `http://127.0.0.1:8765/`; `--web-port` to
+change, `--no-serve` to turn it off). Open that address while `run` is going. The plain `report.html` file still works
+by double-click, but the settings, AI and one-click PDF features need the server. Stop with Ctrl-C; history is
+appended to, so restarting keeps the data.
 
 ## The report
 
@@ -36,8 +40,68 @@ Many routers rate-limit or ignore traceroute, so a red or silent middle hop only
 and the destination are also failing. Load-balanced paths can flap constantly without anything being wrong.
 A real problem is when the SSH-port connect fails and the path shows the same moment.
 
+## Hop owners / ASNs
+
+For every **public** hop, pathwatch shows the AS number and owner (for example `AS4637 Telstra Global`) in the
+live path, the per-hop table and the heatmap tooltips. Private (RFC 1918) addresses show nothing, and the ISP's
+carrier-grade NAT range (100.64.0.0/10) is labelled "ISP-internal".
+
+Lookups use [Team Cymru's IP-to-ASN whois](https://www.team-cymru.com/ip-asn-mapping) (bulk, one query for new
+IPs only, cached in `pathwatch.asn.json`). Only public IPs are ever sent; private ones never leave your machine.
+Use `run --no-asn` to turn lookups off.
+
+## AI evaluation (optional)
+
+`analyze` builds a compact text summary of the collected data (connect-time statistics, failure runs, per-hop loss,
+RTT, owners and flaps), sends it to a model you choose, and saves the answer to `analysis.md` / `analysis.json`.
+The report then shows it in an **AI evaluation** box. It is opt-in: nothing is sent unless you run it.
+
+```
+python3 pathwatch.py analyze --dry-run                    # print exactly what would be sent; send nothing
+python3 pathwatch.py analyze                              # Claude (default), asks for confirmation first
+python3 pathwatch.py analyze --provider openai --redact   # OpenAI, with all IPs and the target name masked
+python3 pathwatch.py analyze --provider grok --hours 24 --notes "double NAT, Wi-Fi extender"
+```
+
+| Provider | Key | Default model | Needs |
+|---|---|---|---|
+| `claude` | `ANTHROPIC_API_KEY`, or `ant auth login` | `claude-opus-5-5` | `pip install anthropic` |
+| `openai` | `OPENAI_API_KEY` | `gpt-6.2-sol` | nothing extra |
+| `grok` | `XAI_API_KEY` | `grok-4.7` | nothing extra |
+
+- **Keys** are read from the environment (`--key-env NAME` to use another variable). If none is set, you are asked
+  on a hidden prompt. They are never written to disk or to the report.
+- **Privacy:** the summary contains hop IP addresses, owner names, timings and your `--notes` text. `--redact` replaces
+  every IP and the target name with labels (`LAN-1`, `PUB-3`, `TARGET`); AS numbers and owner names stay so the model
+  can reason about transit networks, but they do reveal your ISP. Always check `--dry-run` first, and check your
+  organisation's policy before sending network data to an external service.
+- **Models and endpoints** change often; override with `--model` and `--base-url`. OpenAI and xAI are called through
+  the Responses API.
+- The evaluation is AI-generated. It is told to stay grounded in the numbers and to say so when nothing is wrong, but
+  it can still be mistaken; treat it as a second opinion next to the charts.
+
+## Settings, masking and PDF (in the report)
+
+With the report open from the local server you get three buttons at the top right:
+
+- **Mask IPs** hides every IP address and the target name on screen (LAN-1, PUB-2, TARGET, ...), handy for screenshots.
+- **⚙ Settings** is where you pick the AI provider and model, paste an API key, choose how much history to
+  summarise, add notes, and decide what gets masked. **Preview** shows the exact text that would be sent, and
+  **Run evaluation** asks for a final confirmation before sending anything.
+- **PDF** downloads the report as one continuous page, with options to mask IPs, hide network owners (ASN names)
+  and leave out the AI evaluation. It uses headless Chrome/Chromium/Edge if installed (set `PATHWATCH_CHROME` to
+  point at one); otherwise it falls back to the browser's print dialog, which can also save as PDF.
+
+API keys: by default a key you paste is kept in memory only and forgotten when pathwatch stops. Tick "Remember on
+this computer" to save it in `~/.config/pathwatch/settings.json` (folder `0700`, file `0600`), which is outside the
+project folder, so it can't be committed. Keys are never shown again, logged, or put in the report. A key from the
+provider's environment variable (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `XAI_API_KEY`) is also picked up.
+
+The server listens on 127.0.0.1 only, checks the Host and Origin headers, and requires a per-run secret on every
+change request, so other web pages in your browser can't use it.
+
 ## Notes
 
 - Tested on macOS (uses the system `traceroute`; flags may differ on other platforms).
-- Collected data (`pathwatch.jsonl`, `pathwatch.meta.json`, `report.html`) contains IP addresses of your
-  network and the target, so it is git-ignored. Don't commit it to a public repo.
+- Collected data (`pathwatch.jsonl`, `pathwatch.meta.json`, `pathwatch.asn.json`, `report.html`, `analysis.*`) contains
+  IP addresses of your network and the target, so it is git-ignored. Don't commit it to a public repo.
